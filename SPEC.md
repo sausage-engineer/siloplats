@@ -10,7 +10,7 @@ The primary site structure is a collection of top-level siloed sub-sites. Each s
 
 Markdown files at the project root are treated as belonging to a special `springboard` silo. Their `libraries` references resolve against the root-level package repository `lib/`, and their generated output is placed under `target/springboard/...`. This lets the project homepage or shared content live alongside the silo folders while still keeping a single shared asset registry.
 
-Each page is a single Markdown file. The project root contains a package repository: `lib/` stores top-level library folders such as `bootstrap/`, `fontawesome/`, `site-data/`, or any other asset bundle. A page's front matter identifies which named libraries should be copied into the page's output directory and linked or included in the generated HTML. When a page imports a library, the entire corresponding folder is copied into the output path for the current silo, preserving the library's internal structure. There are no HTML templates or variable substitution features in the initial product. Each generated page is simply the rendered Markdown body placed into an HTML document that includes the configured library links and script tags.
+Each page is a single Markdown file. The project root contains a package repository: `lib/` stores top-level library folders such as `bootstrap/`, `fontawesome/`, `site-data/`, or any other asset bundle. A page's `libraries` front matter identifies which named library folders should be copied into the page's silo output. This selection only copies the folders; it does not add HTML tags. The page must separately list script paths in `scripts` and stylesheet paths in `stylesheets` to generate `<script>` and `<link>` tags. There are no HTML templates or variable substitution features in the initial product. Each generated page is simply the rendered Markdown body placed into an HTML document that includes only the explicitly configured resource tags.
 
 ## 2. Problem Statement
 
@@ -74,7 +74,9 @@ This is especially useful for multi-PWA deployments where each app should have i
 ### 6.2 Content Authoring
 Each page must be authored as a single Markdown file. Each content item may include front matter metadata such as:
 - title
-- libraries: a list of named library bundles to include on that page
+- libraries: a list of named library folders to copy from the root `lib/` directory into the silo output
+- scripts: a list of script paths to include as `<script>` tags
+- stylesheets: a list of stylesheet paths to include as `<link>` tags
 - mounts: a list of IDs for mount-point divs in the generated HTML
 
 Example front matter:
@@ -84,6 +86,10 @@ title: Welcome
 libraries:
   - bootstrap
   - site-data
+scripts:
+  - lib/bootstrap/js/bootstrap.js
+stylesheets:
+  - lib/bootstrap/css/bootstrap.css
 mounts:
   - app
   - root
@@ -95,8 +101,8 @@ The markdown file is the complete source for one page. There are no page templat
 ### 6.3 Page Generation and HTML Composition
 The app must generate a standalone HTML document for each Markdown page. Generated items should include:
 - rendered body content from the Markdown file
-- stylesheet link tags for each selected library CSS bundle
-- script tags for each selected library JavaScript bundle
+- stylesheet `<link>` tags for each path explicitly listed in `stylesheets`
+- script `<script>` tags for each path explicitly listed in `scripts`
 - a copy of each selected library under `target/<silo>/lib/<library-name>/`, including any structured payloads supplied by that library
 - mount-point divs for each ID listed in the `mounts` front matter
 - optional metadata in the document head when provided by front matter
@@ -104,12 +110,12 @@ The app must generate a standalone HTML document for each Markdown page. Generat
 
 Each item in the `mounts` front matter must be converted into a placeholder div in the HTML output, with the item used as the div's `id`. For example, `mounts: [app, root]` emits `<div id="app"></div>` and `<div id="root"></div>`. These elements provide generic mount points that included scripts, including React or Preact applications, can target. The placeholders should be inserted into the page body alongside the rendered Markdown content.
 
-The resulting HTML document must be composed from the Markdown-rendered body plus the configured library asset references, without requiring HTML templates. Every generated page must include a `<base href="<silo-name>/">` tag in the document head so that local asset paths can remain silo-scoped and stable regardless of page depth. For example, a page at `/my-app/subfolder/page.html` can reference `lib/bootstrap/css/bootstrap.css` without any `../` path logic because the browser resolves it against `my-app/`.
+The resulting HTML document must be composed from the Markdown-rendered body plus the explicitly configured script and stylesheet references, without requiring HTML templates. Selecting a library only ensures its files are available in the silo output; it never implies that any particular script or stylesheet should be included. Every generated page must include a `<base href="<silo-name>/">` tag in the document head so that local resource paths can remain silo-scoped and stable regardless of page depth. For example, `stylesheets: [lib/bootstrap/css/bootstrap.css]` references the copied Bootstrap CSS from either a root-level page or a nested page without `../` path logic because the browser resolves it against the silo base.
 
 ### 6.4 Library Registry
 The project must support a root-level `lib` directory that contains library folders. Each library is a self-contained folder, such as `lib/bootstrap/`, `lib/fontawesome/`, or `lib/site-data/`. The folder may contain nested CSS, JavaScript, fonts, images, JSON, CSV, YAML, or other assets in any structure it needs.
 
-Bootstrap should be provided as a default library bundle in the initial product, and page front matter may reference it by name in the same way as any other library. When a page lists a named library in front matter, the build process must copy the entire corresponding library folder into `target/<silo>/lib/<library-name>/` and add the appropriate HTML link/script tags to the generated document.
+Bootstrap should be provided as a default library bundle in the initial product, and page front matter may reference it by name in the same way as any other library. When a page lists a named library in `libraries`, the build process must copy the entire corresponding library folder into `target/<silo>/lib/<library-name>/`, preserving its internal structure. No `<script>` or `<link>` tags are generated from a `libraries` entry alone. The page's `scripts` and `stylesheets` arrays independently control which JavaScript and CSS paths appear in the generated document.
 
 ### 6.5 Asset Handling
 The app must support copying static assets into the generated site, including:
@@ -194,6 +200,8 @@ The project uses a fixed directory layout: `src/` stores silo content, `lib/` is
 - metadata: object
 - draft: boolean
 - libraries: array of strings
+- scripts: array of resource paths
+- stylesheets: array of resource paths
 - mounts: array of strings
 
 ### 9.3 LibraryBundle
@@ -244,7 +252,9 @@ The MVP will be considered successful if:
 - a single Markdown file renders into a standalone HTML page
 - a page can declare one or more named libraries from the `lib` directory
 - the build command copies selected library folders into `target/<silo>/lib/<library-name>/`
-- the build command emits the correct HTML link/script tags for libraries and serves other library assets alongside the output
+- the build command does not emit `<link>` or `<script>` tags solely because a library is listed
+- the build command emits `<link>` and `<script>` tags only for paths declared in `stylesheets` and `scripts`
+- the copied library assets and explicitly referenced silo-local resources are served alongside the output
 - the build output is written to `<project-root>/target` by default
 - a preview command serves the site locally
 - the output is deployable to a static hosting provider
