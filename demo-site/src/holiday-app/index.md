@@ -6,8 +6,10 @@ data:
   - us-holidays
 scripts:
   - assets/us-holidays-app.js
+  - lib/bootstrap/js/bootstrap.js
 stylesheets:
   - assets/us-holidays-app.css
+  - lib/bootstrap/css/bootstrap.css
 mounts:
   - app
 ---

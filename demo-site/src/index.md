@@ -4,6 +4,10 @@ libraries:
   - bootstrap
 stylesheets:
   - assets/springboard.css
+scripts:
+  - lib/bootstrap/js/bootstrap.js
+stylesheets:
+  - lib/bootstrap/css/bootstrap.css
 ---
 
 # Springboard
