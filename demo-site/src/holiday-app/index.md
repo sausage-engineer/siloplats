@@ -2,7 +2,6 @@
 title: US Holiday App
 libraries:
   - bootstrap
-data:
   - us-holidays
 scripts:
   - assets/us-holidays-app.js
