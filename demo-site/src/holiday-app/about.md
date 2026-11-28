@@ -2,6 +2,8 @@
 title: About US Holidays App
 libraries:
   - bootstrap
+stylesheets:
+  - assets/us-holidays-app.css
 ---
 
 # About

@@ -2,6 +2,8 @@
 title: Springboard
 libraries:
   - bootstrap
+stylesheets:
+  - assets/springboard.css
 ---
 
 # Springboard
