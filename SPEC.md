@@ -6,11 +6,11 @@ Siloplats is a Java 25 static site generator for building content-driven website
 
 The product generates a complete static site that can be deployed to any static host, such as GitHub Pages, Netlify, Cloudflare Pages, or any web server that serves HTML files. The application should be implemented as a Java 25 command-line tool with a simple, repeatable build and preview workflow. A popular Java Markdown library such as Flexmark is the preferred implementation choice for parsing and rendering Markdown content.
 
-The primary site structure is a collection of top-level siloed sub-sites. Each silo is a self-contained sub-site rooted at a top-level folder under `src/`, such as `src/my-app/`, `src/docs/`, or `src/showcase/`. Each page within a silo references only the bundles it needs from the shared package registries in the project root: `lib/` and `data/`. The project root holds the package repositories that supply named libraries and data bundles; the generated site copies selected bundles into `target/lib/<library-name>/` and `target/data/<bundle-name>/` inside the silo output. This design supports collections of PWAs or static sub-sites that are isolated, independently deployable, and able to pull in shared assets without duplicating their source trees inside each silo.
+The primary site structure is a collection of top-level siloed sub-sites. Each silo is a self-contained sub-site rooted at a top-level folder under `src/`, such as `src/my-app/`, `src/docs/`, or `src/showcase/`. A page may use resources owned by its silo as well as any shared resources it needs from libraries in the root-level `lib/` registry. The root-level `lib/` directory is reserved for resources shared across silos; silo-local resources are expected to remain within their silo's folder and are copied as part of that silo's output. The generated site copies selected shared libraries into `target/<silo>/lib/<library-name>/`. This design supports collections of PWAs or static sub-sites that are isolated, independently deployable, and able to reuse shared resources.
 
-Markdown files at the project root are treated as belonging to a special `main` silo under `src/`. Their `lib` and `data` references resolve against the root-level package repositories `lib/` and `data/`, and their generated output is placed under `target/main/...`. This lets the project homepage or shared content live alongside the silo folders while still keeping a single shared asset registry.
+Markdown files at the project root are treated as belonging to a special `main` silo under `src/`. Their `libraries` references resolve against the root-level package repository `lib/`, and their generated output is placed under `target/main/...`. This lets the project homepage or shared content live alongside the silo folders while still keeping a single shared asset registry.
 
-Each page is a single Markdown file. The project root contains package repositories: `lib/` stores top-level library folders such as `bootstrap/`, `fontawesome/`, or any other asset bundle, while `data/` stores top-level data bundles such as `site-data/`, `content/`, or any other structured dataset. A page's front matter identifies which named libraries and data bundles should be copied into the page's output directory and linked or included in the generated HTML. When a page imports a library or data bundle, the entire corresponding folder is copied into the output path for the current silo, preserving the bundle's internal structure. There are no HTML templates or variable substitution features in the initial product. Each generated page is simply the rendered Markdown body placed into an HTML document that includes the configured library links and script tags.
+Each page is a single Markdown file. The project root contains a package repository: `lib/` stores top-level library folders such as `bootstrap/`, `fontawesome/`, `site-data/`, or any other asset bundle. A page's front matter identifies which named libraries should be copied into the page's output directory and linked or included in the generated HTML. When a page imports a library, the entire corresponding folder is copied into the output path for the current silo, preserving the library's internal structure. There are no HTML templates or variable substitution features in the initial product. Each generated page is simply the rendered Markdown body placed into an HTML document that includes the configured library links and script tags.
 
 ## 2. Problem Statement
 
@@ -27,8 +27,7 @@ Siloplats should provide a minimal but robust workflow:
 
 - Generate static HTML from standalone Markdown page files
 - Support Markdown-based authoring with front matter
-- Allow per-page asset selection from a top-level library registry
-- Allow per-page data bundle selection from a top-level data registry
+- Allow per-page selection from a top-level library registry
 - Keep the build process deterministic and fast
 - Provide a local preview workflow for development
 - Produce deployable output with no runtime server requirements
@@ -59,25 +58,24 @@ The implementation must satisfy the following technical constraints:
 ## 6. Functional Requirements
 
 ### 6.1 Site Layout
-The app uses a fixed root layout with four canonical top-level directories: `src/`, `lib/`, `data/`, and `target/`. `src/` contains one or more silo folders and the Markdown pages they own. `lib/` and `data/` act as shared package repositories that can be referenced by any silo during the build. `target/` is generated output and contains the selected library and data packages copied into the appropriate silo output path.
+The app uses a fixed root layout with three canonical top-level directories: `src/`, `lib/`, and `target/`. `src/` contains one or more silo folders, their Markdown pages, and their silo-local resources. `lib/` is exclusively the registry of shared resource bundles referenced by any silo during the build. `target/` is generated output and contains both the silo-local resources and the selected shared libraries copied into the appropriate silo output path.
 
 By default, the generated output should be written to a `target` directory under the input project root. The application should treat `src/` as the canonical source root when present and otherwise allow direct page discovery from the project root.
 
 #### 6.1.1 Siloed Sub-Site Model
-The website is intended to be a collection of independent top-level silos. Each silo represents a distinct deployable sub-site, such as a PWA, a docs surface, or a marketing landing page, and sits at its own top-level folder under `src/`. The project root has four canonical top-level directories: `src/`, `lib/`, `data/`, and `target/`. `src/` contains the silo folders and markdown pages, while `lib/` and `data/` act like package repositories from which any silo may pull shared bundles during the build. `target/` is generated output and contains the selected library and data packages copied into the appropriate silo output path.
+The website is intended to be a collection of independent top-level silos. Each silo represents a distinct deployable sub-site, such as a PWA, a docs surface, or a marketing landing page, and sits at its own top-level folder under `src/`. The project root has three canonical top-level directories: `src/`, `lib/`, and `target/`. `src/` contains the silo folders and markdown pages, while `lib/` acts as a package repository from which any silo may pull shared libraries during the build. `target/` is generated output and contains the selected libraries copied into the appropriate silo output path.
 
-Markdown files at the project root are treated as part of a special `main` silo under `src/`. They may reference `lib` and `data` bundles from the shared repositories at the root, even though they are not under a nested subfolder. The `main` silo uses the predictable output path `target/main/...`, which keeps the site landing page or shared content consistent with the rest of the silo model without creating per-silo source copies of asset packages.
+Markdown files at the project root are treated as part of a special `main` silo under `src/`. They may reference libraries from the shared repository at the root, even though they are not under a nested subfolder. The `main` silo uses the predictable output path `target/main/...`, which keeps the site landing page or shared content consistent with the rest of the silo model without creating per-silo source copies of asset packages.
 
-This model keeps each sub-site self-contained at output time: the build must resolve libraries and data bundles from the shared package repositories only, copy them into the current silo's output folder, and keep the generated HTML scoped to that silo's output path. Source trees for silos stay under `src/`; the `lib` and `data` directories are never created within each silo's source tree. They are repository-like package stores consumed as part of the build process.
+This model keeps each sub-site self-contained at output time: the build must combine resources owned by the current silo with any requested libraries from the shared registry, copy them into the silo's output folder, and keep the generated HTML scoped to that silo's output path. Silo-local resources normally stay under `src/<silo>/`; root-level `lib/` is exclusively intended for resources shared by multiple silos and copied into their outputs at build time. A silo is not expected to keep its private resources in root-level `lib/`, even though no technical restriction prevents it from doing so.
 
-This is especially useful for multi-PWA deployments where each app should have its own copy of all assets it requires at runtime, but where the authoring and package management stay centralized in root-level `lib` and `data` repositories. A silo may still contain nested pages and child directories under `src/<silo>/`; the top-level silo folder is the logical boundary for the URL and asset ownership.
+This is especially useful for multi-PWA deployments where each app should have its own copy of all assets it requires at runtime, but where the authoring and package management stay centralized in the root-level `lib` repository. A silo may still contain nested pages and child directories under `src/<silo>/`; the top-level silo folder is the logical boundary for the URL and asset ownership.
 
 ### 6.2 Content Authoring
 Each page must be authored as a single Markdown file. Each content item may include front matter metadata such as:
 - title
 - date
 - libraries: a list of named library bundles to include on that page
-- data: a list of named data bundles to include on that page
 - apps: a list of app names that should be mounted in the generated HTML
 
 Example front matter:
@@ -86,7 +84,6 @@ Example front matter:
 title: Welcome
 libraries:
   - bootstrap
-data:
   - site-data
 apps:
   - todo
@@ -101,33 +98,28 @@ The app must generate a standalone HTML document for each Markdown page. Generat
 - rendered body content from the Markdown file
 - stylesheet link tags for each selected library CSS bundle
 - script tags for each selected library JavaScript bundle
-- a copy of each selected data bundle under `target/<silo>/data/<bundle-name>/` for browser or client-side access
+- a copy of each selected library under `target/<silo>/lib/<library-name>/`, including any structured payloads supplied by that library
 - app mount points for each named app in the front matter, represented as HTML div elements that JavaScript can target
 - optional metadata in the document head when provided by front matter
 - a generated filename and URL based on the page's source path
 
 Each app in the `apps` front matter must be converted into a placeholder div in the HTML output, so JavaScript can find and hydrate the app by name. A simple convention is to emit `div` elements with a `data-app` attribute such as `<div data-app="todo"></div>`. The app placeholders should be inserted into the page body alongside the rendered Markdown content.
 
-The resulting HTML document must be composed from the Markdown-rendered body plus the configured library asset references and data bundle copies, without requiring HTML templates. Every generated page must include a `<base href="<silo-name>/">` tag in the document head so that local asset paths can remain silo-scoped and stable regardless of page depth. For example, a page at `/my-app/subfolder/page.html` can reference `lib/bootstrap/css/bootstrap.css` without any `../` path logic because the browser resolves it against `my-app/`.
+The resulting HTML document must be composed from the Markdown-rendered body plus the configured library asset references, without requiring HTML templates. Every generated page must include a `<base href="<silo-name>/">` tag in the document head so that local asset paths can remain silo-scoped and stable regardless of page depth. For example, a page at `/my-app/subfolder/page.html` can reference `lib/bootstrap/css/bootstrap.css` without any `../` path logic because the browser resolves it against `my-app/`.
 
 ### 6.4 Library Registry
-The project must support a root-level `lib` directory that contains library folders. Each library is a self-contained folder, such as `lib/bootstrap/` or `lib/fontawesome/`. The folder may contain nested CSS, JavaScript, fonts, images, or other assets in any structure it needs.
+The project must support a root-level `lib` directory that contains library folders. Each library is a self-contained folder, such as `lib/bootstrap/`, `lib/fontawesome/`, or `lib/site-data/`. The folder may contain nested CSS, JavaScript, fonts, images, JSON, CSV, YAML, or other assets in any structure it needs.
 
 Bootstrap should be provided as a default library bundle in the initial product, and page front matter may reference it by name in the same way as any other library. When a page lists a named library in front matter, the build process must copy the entire corresponding library folder into `target/<silo>/lib/<library-name>/` and add the appropriate HTML link/script tags to the generated document.
 
-### 6.5 Data Registry
-The project must support a root-level `data` directory that contains data bundles intended for static content assets and structured payloads. Each data bundle is a self-contained folder, such as `data/site-data/` or `data/content/`, and may contain JSON files, CSV files, YAML files, images, icons, or other static assets that are intended to be served alongside the site. The directory should behave the same way as `lib`: a named bundle is resolved from the shared root `data` repository and copied into `target/<silo>/data/<bundle-name>/` when a page requests it in front matter.
-
-When a page lists a named data bundle in front matter, the build process must copy the corresponding folder into `target/<silo>/data/<bundle-name>/` and make it available to the generated page using the same bundle naming convention as the library registry. Data bundles should be optional, page-scoped, and easy to wire into JavaScript or client-side applications without requiring a backend. The primary purpose of this folder is to hold static assets and `.json`-style data files that are consumed by the generated site at runtime.
-
-### 6.6 Collections
+### 6.5 Collections
 The app must support grouping content into logical collections such as:
 - posts
 - pages
 
 This may be implemented as a basic collection model with automatic listing generation.
 
-### 6.7 Asset Handling
+### 6.6 Asset Handling
 The app must support copying static assets into the generated site, including:
 - images
 - CSS
@@ -135,14 +127,14 @@ The app must support copying static assets into the generated site, including:
 - fonts
 - favicon files
 
-Asset copying must respect page-local source, library configuration, and data bundle configuration so each page receives the assets named in its front matter.
+Asset copying must respect page-local source and library configuration so each page receives the libraries named in its front matter.
 
-### 6.8 Build and Preview
+### 6.7 Build and Preview
 The app must provide at least two core commands:
 - build: generate static output
 - preview: run a local development server and rebuild on source changes
 
-### 6.9 Deployment Readiness
+### 6.8 Deployment Readiness
 The generated site must be deployable without requiring a running application server. Output should be static HTML/CSS/JS assets suitable for hosting on static providers.
 
 ## 7. Non-Functional Requirements
@@ -175,7 +167,6 @@ The generated site must be deployable without requiring a running application se
 - Front matter and metadata handling
 - Markdown renderer
 - Library asset resolver
-- Data bundle resolver
 - Asset pipeline
 - Site builder
 - Preview server
@@ -186,11 +177,10 @@ The app should follow a simple build-centric architecture:
 2. discover page Markdown files
 3. parse metadata and content
 4. resolve page-specific library folders from the `lib` directory
-5. resolve page-specific data bundles from the `data` directory
-6. copy the selected library folders into `target/lib/<library-name>/` and the selected data bundles into `target/data/<bundle-name>/`
-7. render Markdown into HTML
-8. assemble final page HTML without templates
-9. write generated output to the project `target` directory by default
+5. copy the selected library folders into `target/<silo>/lib/<library-name>/`
+6. render Markdown into HTML
+7. assemble final page HTML without templates
+8. write generated output to the project `target` directory by default
 
 This model keeps the project understandable and reduces operational complexity.
 
@@ -199,11 +189,10 @@ This model keeps the project understandable and reduces operational complexity.
 ### 9.1 SiteLayout
 - srcRoot: string
 - libRoot: string
-- dataRoot: string
 - outputRoot: string
 - siloName: string
 
-The project uses a fixed directory layout: `src/` stores silo content, `lib/` and `data/` are package repositories, and `target/` holds generated output. There is no per-directory configuration file in the initial product.
+The project uses a fixed directory layout: `src/` stores silo content, `lib/` is the package repository, and `target/` holds generated output. There is no per-directory configuration file in the initial product.
 
 ### 9.2 ContentItem
 - id: string
@@ -215,31 +204,24 @@ The project uses a fixed directory layout: `src/` stores silo content, `lib/` an
 - metadata: object
 - draft: boolean
 - libraries: array of strings
-- data: array of strings
 - apps: array of strings
 
 ### 9.3 LibraryBundle
 - name: string
 - path: string
-- type: css | js | asset
+- type: css | js | payload | asset
 - files: array of file paths
 
-### 9.4 DataBundle
-- name: string
-- path: string
-- kind: json | csv | yaml | text | asset
-- files: array of file paths
-
-### 9.5 Asset
+### 9.4 Asset
 - sourcePath: string
 - targetPath: string
-- kind: image | css | js | font | data | other
+- kind: image | css | js | font | payload | other
 
-### 9.6 PageRenderResult
+### 9.5 PageRenderResult
 - htmlBody: string
 - cssLinks: array of href values
 - jsSources: array of src values
-- dataPaths: array of bundle paths
+- libraryPaths: array of library paths
 - appMounts: array of app names or placeholder selectors
 - outputPath: string
 
@@ -247,17 +229,16 @@ The project uses a fixed directory layout: `src/` stores silo content, `lib/` an
 
 ### 10.1 Initial Setup
 1. Create a project directory
-2. Create `src/`, `lib/`, and `data/` directories
+2. Create `src/` and `lib/` directories
 3. Add content files under top-level silo folders in `src/`
-4. Add library folders under the top-level `lib` directory
-5. Add data bundles under the top-level `data` directory
-6. Run build
-7. Verify output is generated in `<project-root>/target`
+4. Add library folders, including any structured payloads, under the top-level `lib` directory
+5. Run build
+6. Verify output is generated in `<project-root>/target`
 
 ### 10.2 Local Preview
 1. Run preview command
 2. Start local server
-3. Watch relevant Markdown, library, and data files for changes
+3. Watch relevant Markdown and library files for changes
 4. Rebuild site automatically
 5. Refresh browser to inspect output
 
@@ -269,12 +250,11 @@ The project uses a fixed directory layout: `src/` stores silo content, `lib/` an
 ## 11. Acceptance Criteria
 
 The MVP will be considered successful if:
-- a user can create a root `src/`, `lib/`, and `data/` layout
+- a user can create a root `src/` and `lib/` layout
 - a single Markdown file renders into a standalone HTML page
 - a page can declare one or more named libraries from the `lib` directory
-- a page can declare one or more named data bundles from the `data` directory
-- the build command copies selected library folders into `target/<silo>/lib/<library-name>/` and selected data bundles into `target/<silo>/data/<bundle-name>/`
-- the build command emits the correct HTML link/script tags for libraries and serves data bundles alongside the output
+- the build command copies selected library folders into `target/<silo>/lib/<library-name>/`
+- the build command emits the correct HTML link/script tags for libraries and serves other library assets alongside the output
 - the build output is written to `<project-root>/target` by default
 - a preview command serves the site locally
 - the output is deployable to a static hosting provider
