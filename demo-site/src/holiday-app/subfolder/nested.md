@@ -3,7 +3,7 @@ title: Nested Page
 libraries:
   - bootstrap
 stylesheets:
-  - assets/us-holidays-app.css
+  - assets/us-holiday-app.css
   - lib/bootstrap/css/bootstrap.css
 scripts:
   - lib/bootstrap/js/bootstrap.js

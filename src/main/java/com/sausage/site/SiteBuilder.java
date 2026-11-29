@@ -34,12 +34,15 @@ public final class SiteBuilder {
                 .filter(path -> path.toString().endsWith(".md"))
                 .filter(path -> !path.startsWith(outputRoot))
                 .filter(path -> !path.startsWith(normalizedProjectRoot.resolve("lib")))
-                .filter(path -> !path.startsWith(normalizedProjectRoot.resolve("data")))
                 .sorted()
                 .toList();
 
+        Set<String> copiedSilos = new HashSet<>();
         for (Path markdownFile : markdownFiles) {
             SiloContext silo = resolveSiloContext(normalizedProjectRoot, markdownFile);
+            if (copiedSilos.add(silo.name())) {
+                copySiloResources(silo.resourceRoot(), silo.outputRoot());
+            }
             Page page = parsePage(markdownFile);
             String relativeInput = silo.siloRoot().relativize(markdownFile).toString();
             String outputRelative = relativeInput.replaceFirst("\\.md$", ".html");
@@ -51,35 +54,34 @@ public final class SiteBuilder {
 
             for (String libraryName : page.libraries()) {
                 copyLibraryAssets(normalizedProjectRoot, silo.outputRoot(), libraryName);
-                List<Path> cssFiles = filesInLibraryOutput(silo.outputRoot(), libraryName, "css");
-                for (Path cssFile : cssFiles) {
-                    String href = silo.outputRoot().relativize(cssFile).toString().replace('\\', '/');
-                    cssLinks.append("<link rel=\"stylesheet\" href=\"" + href + "\">\n");
-                }
-                List<Path> jsFiles = filesInLibraryOutput(silo.outputRoot(), libraryName, "js");
-                for (Path jsFile : jsFiles) {
-                    String src = silo.outputRoot().relativize(jsFile).toString().replace('\\', '/');
-                    jsTags.append("<script src=\"" + src + "\"></script>\n");
-                }
             }
 
-            for (String dataName : page.data()) {
-                copyDataBundle(normalizedProjectRoot, outputFile.getParent(), dataName);
+            for (String stylesheet : page.stylesheets()) {
+                cssLinks.append("<link rel=\"stylesheet\" href=\"")
+                        .append(escapeHtml(stylesheet.replace('\\', '/')))
+                        .append("\">\n");
+            }
+            for (String script : page.scripts()) {
+                jsTags.append("<script src=\"")
+                        .append(escapeHtml(script.replace('\\', '/')))
+                        .append("\"></script>\n");
             }
 
             String renderedBody = renderMarkdown(page.body());
-            StringBuilder appMounts = new StringBuilder();
-            for (String appName : page.apps()) {
-                appMounts.append("<div data-app=\"" + appName + "\"></div>\n");
+            StringBuilder mounts = new StringBuilder();
+            for (String mount : page.mounts()) {
+                mounts.append("<div id=\"").append(escapeHtml(mount)).append("\"></div>\n");
             }
 
             String title = page.metadata().getOrDefault("title", markdownFile.getFileName().toString().replaceFirst("\\.md$", ""));
             String metadataHead = buildHeadMetadata(page.metadata());
+            String basePath = outputFile.getParent().relativize(silo.outputRoot()).toString().replace('\\', '/');
+            String baseHref = basePath.isEmpty() ? "./" : basePath + "/";
 
             String html = "<!DOCTYPE html>\n"
                     + "<html lang=\"en\">\n"
                     + "<head>\n"
-                    + "  <base href=\"" + silo.name() + "/\">\n"
+                    + "  <base href=\"" + baseHref + "\">\n"
                     + "  <meta charset=\"UTF-8\">\n"
                     + "  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n"
                     + "  <title>" + escapeHtml(title) + "</title>\n"
@@ -89,7 +91,7 @@ public final class SiteBuilder {
                     + "<body>\n"
                     + "  <main class=\"container\">\n"
                     + renderedBody
-                    + appMounts
+                    + mounts
                     + "  </main>\n"
                     + jsTags
                     + "</body>\n"
@@ -138,7 +140,12 @@ public final class SiteBuilder {
         StringBuilder out = new StringBuilder();
         for (Map.Entry<String, String> entry : metadata.entrySet()) {
             String key = entry.getKey();
-            if (key.equals("title") || key.equals("libraries") || key.equals("data") || key.equals("apps") || key.equals("draft")) {
+            if (key.equals("title")
+                    || key.equals("libraries")
+                    || key.equals("scripts")
+                    || key.equals("stylesheets")
+                    || key.equals("mounts")
+                    || key.equals("draft")) {
                 continue;
             }
             out.append("  <meta name=\"" + escapeHtml(key) + "\" content=\"" + escapeHtml(entry.getValue()) + "\">\n");
@@ -146,50 +153,31 @@ public final class SiteBuilder {
         return out.toString();
     }
 
-    private static List<Path> filesInLibraryOutput(Path outputDirectory, String libraryName, String type) {
-        Path libraryDir = outputDirectory.resolve("lib").resolve(libraryName);
-        if (!Files.exists(libraryDir)) {
-            return List.of();
-        }
-        try {
-            Path typeDir = libraryDir.resolve(type);
-            Path scanRoot = Files.exists(typeDir) ? typeDir : libraryDir;
-            return Files.walk(scanRoot)
-                    .filter(path -> !Files.isDirectory(path))
-                    .filter(path -> path.getFileName().toString().toLowerCase().endsWith(type.equals("css") ? ".css" : ".js"))
-                    .sorted()
-                    .toList();
-        } catch (IOException e) {
-            return List.of();
-        }
-    }
-
     private static void copyLibraryAssets(Path projectRoot, Path outputDirectory, String libraryName) throws IOException {
         Path libraryRoot = projectRoot.resolve("lib").resolve(libraryName);
         Path outputLibraryDir = outputDirectory.resolve("lib").resolve(libraryName);
 
-        if (Files.exists(libraryRoot)) {
-            copyDirectory(libraryRoot, outputLibraryDir);
-            return;
+        if (!Files.isDirectory(libraryRoot)) {
+            throw new IOException("Library '" + libraryName + "' was not found in " + projectRoot.resolve("lib"));
         }
-
-        Path legacyCssRoot = projectRoot.resolve("lib").resolve("css").resolve(libraryName);
-        Path legacyJsRoot = projectRoot.resolve("lib").resolve("js").resolve(libraryName);
-
-        if (Files.exists(legacyCssRoot)) {
-            copyDirectory(legacyCssRoot, outputLibraryDir.resolve("css"));
-        }
-        if (Files.exists(legacyJsRoot)) {
-            copyDirectory(legacyJsRoot, outputLibraryDir.resolve("js"));
-        }
+        copyDirectory(libraryRoot, outputLibraryDir);
     }
 
-    private static void copyDataBundle(Path projectRoot, Path outputDirectory, String dataName) throws IOException {
-        Path dataRoot = projectRoot.resolve("data").resolve(dataName);
-        if (!Files.exists(dataRoot)) {
+    private static void copySiloResources(Path resourceRoot, Path outputRoot) throws IOException {
+        if (!Files.isDirectory(resourceRoot)) {
             return;
         }
-        copyDirectory(dataRoot, outputDirectory.resolve("data").resolve(dataName));
+        try (var stream = Files.walk(resourceRoot)) {
+            for (Path path : stream.toList()) {
+                if (Files.isDirectory(path) || path.toString().endsWith(".md")) {
+                    continue;
+                }
+                Path relative = resourceRoot.relativize(path);
+                Path targetPath = outputRoot.resolve(relative);
+                Files.createDirectories(targetPath.getParent());
+                Files.copy(path, targetPath, StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
     }
 
     private static void cleanOutputDirectory(Path outputRoot) throws IOException {
@@ -250,8 +238,9 @@ public final class SiteBuilder {
                 }
             }
             List<String> libs = new ArrayList<>();
-            List<String> data = new ArrayList<>();
-            List<String> apps = new ArrayList<>();
+            List<String> scripts = new ArrayList<>();
+            List<String> stylesheets = new ArrayList<>();
+            List<String> mounts = new ArrayList<>();
             List<String> current = null;
             String currentKey = null;
             for (String line : frontMatter.split("\\R")) {
@@ -272,10 +261,12 @@ public final class SiteBuilder {
                     if (value.isEmpty()) {
                         if ("libraries".equals(currentKey)) {
                             current = libs;
-                        } else if ("data".equals(currentKey)) {
-                            current = data;
-                        } else if ("apps".equals(currentKey)) {
-                            current = apps;
+                        } else if ("scripts".equals(currentKey)) {
+                            current = scripts;
+                        } else if ("stylesheets".equals(currentKey)) {
+                            current = stylesheets;
+                        } else if ("mounts".equals(currentKey)) {
+                            current = mounts;
                         } else {
                             current = null;
                         }
@@ -285,60 +276,27 @@ public final class SiteBuilder {
                 }
             }
             metadata.put("libraries", String.join(",", libs));
-            metadata.put("data", String.join(",", data));
-            metadata.put("apps", String.join(",", apps));
+            metadata.put("scripts", String.join(",", scripts));
+            metadata.put("stylesheets", String.join(",", stylesheets));
+            metadata.put("mounts", String.join(",", mounts));
         }
 
-        List<String> libraries = new ArrayList<>();
-        if (metadata.containsKey("libraries")) {
-            String raw = metadata.get("libraries");
-            if (!raw.isBlank()) {
-                for (String item : raw.split(",")) {
-                    String val = item.trim();
-                    if (!val.isEmpty()) {
-                        libraries.add(val);
-                    }
-                }
-            }
-        }
+        List<String> libraries = commaSeparatedValues(metadata, "libraries");
+        List<String> scripts = commaSeparatedValues(metadata, "scripts");
+        List<String> stylesheets = commaSeparatedValues(metadata, "stylesheets");
+        List<String> mounts = commaSeparatedValues(metadata, "mounts");
+        return new Page(body, metadata, libraries, scripts, stylesheets, mounts);
+    }
 
-        List<String> data = new ArrayList<>();
-        if (metadata.containsKey("data")) {
-            String raw = metadata.get("data");
-            if (!raw.isBlank()) {
-                for (String item : raw.split(",")) {
-                    String val = item.trim();
-                    if (!val.isEmpty()) {
-                        data.add(val);
-                    }
-                }
-            }
+    private static List<String> commaSeparatedValues(Map<String, String> metadata, String key) {
+        String raw = metadata.get(key);
+        if (raw == null || raw.isBlank()) {
+            return List.of();
         }
-
-        List<String> apps = new ArrayList<>();
-        if (metadata.containsKey("apps")) {
-            String raw = metadata.get("apps");
-            if (!raw.isBlank()) {
-                for (String item : raw.split(",")) {
-                    String val = item.trim();
-                    if (!val.isEmpty()) {
-                        apps.add(val);
-                    }
-                }
-            }
-        }
-
-        if (libraries.isEmpty()) {
-            libraries = List.of();
-        }
-        if (data.isEmpty()) {
-            data = List.of();
-        }
-        if (apps.isEmpty()) {
-            apps = List.of();
-        }
-
-        return new Page(body, metadata, libraries, data, apps);
+        return Arrays.stream(raw.split(","))
+                .map(String::trim)
+                .filter(value -> !value.isEmpty())
+                .toList();
     }
 
     private static String renderMarkdown(String markdown) {
@@ -379,22 +337,26 @@ public final class SiteBuilder {
         Path relative = srcRoot.relativize(file);
         String siloName;
         Path siloRoot;
+        Path resourceRoot;
 
         if (relative.getNameCount() == 1) {
-            siloName = "main";
+            siloName = "springboard";
             siloRoot = srcRoot;
+            resourceRoot = srcRoot.resolve("springboard");
         } else {
             siloName = relative.getName(0).toString();
             siloRoot = srcRoot.resolve(siloName).normalize();
+            resourceRoot = siloRoot;
         }
 
         Path outputRoot = projectRoot.resolve("target").resolve(siloName).normalize();
-        return new SiloContext(siloName, siloRoot, srcRoot, outputRoot);
+        return new SiloContext(siloName, siloRoot, resourceRoot, outputRoot);
     }
 
-    public record Page(String body, Map<String, String> metadata, List<String> libraries, List<String> data, List<String> apps) {
+    public record Page(String body, Map<String, String> metadata, List<String> libraries, List<String> scripts,
+            List<String> stylesheets, List<String> mounts) {
     }
 
-    private record SiloContext(String name, Path siloRoot, Path contentRoot, Path outputRoot) {
+    private record SiloContext(String name, Path siloRoot, Path resourceRoot, Path outputRoot) {
     }
 }

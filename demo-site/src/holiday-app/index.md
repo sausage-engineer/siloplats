@@ -4,10 +4,10 @@ libraries:
   - bootstrap
   - us-holidays
 scripts:
-  - assets/us-holidays-app.js
+  - assets/us-holiday-app.js
   - lib/bootstrap/js/bootstrap.js
 stylesheets:
-  - assets/us-holidays-app.css
+  - assets/us-holiday-app.css
   - lib/bootstrap/css/bootstrap.css
 mounts:
   - app

@@ -21,17 +21,17 @@ A Java 25 static site generator that turns Markdown files into simple HTML pages
 
 The build output defaults to `<project-root>/target`.
 
-The site is treated as a collection of top-level silos. Each silo is a self-contained sub-site rooted at its own top-level folder under `src/`, such as `src/my-app/`, `src/docs/`, or `src/marketing/`. The project root contains the shared package repositories `lib/` and `data/`, which supply named libraries and data bundles that any silo can pull in during the build. Generated output lands under `target/<silo>/...` with copied library and data bundles inside that silo's output tree.
+The site is treated as a collection of top-level silos. Each silo is a self-contained sub-site rooted at its own top-level folder under `src/`, such as `src/my-app/`, `src/docs/`, or `src/marketing/`. The project root contains the shared `lib/` package registry, whose named folders may be copied into any silo during the build. Silo-local resources remain with the silo under `src/<silo>/`. Generated output lands under `target/<silo>/...` with the requested libraries copied into the silo's `lib/` directory.
 
-Each generated HTML page includes a base tag such as `<base href="my-app/">` in the document head. That allows the page to reference silo-scoped assets like `lib/bootstrap/css/bootstrap.css` from any depth without relative path math, so `/my-app/index.html` and `/my-app/subfolder/file.html` can both resolve `my-app/lib/...` correctly.
+Each generated HTML page includes a base tag that resolves to the silo root. A page at the silo root uses `<base href="./">`, while nested pages use the necessary `../` depth. That allows `lib/bootstrap/css/bootstrap.css` and other resource paths to resolve consistently from any page without repeating relative path logic in front matter.
 
-Markdown files at the project root belong to a special `main` silo under `src/`. They resolve `lib` and `data` references against the shared root repositories, and they compile into `target/main/...`. This keeps the root landing page aligned with the silo model without creating per-silo copies of the asset package repositories.
+Markdown files directly under `src/` belong to a special `springboard` silo. They resolve `libraries` against the shared root `lib/` registry, use local resources from `src/springboard/`, and compile into `target/springboard/...`.
 
 ## Project layout
 
 - `src/my-app/` or another top-level folder under `src/` is a silo root; each silo is a standalone sub-site
-- the project root contains shared package repositories: `lib/` and `data/` hold named library/data bundles such as `bootstrap/` or `site-data/`
-- `target/` is the generated static site output, with imported libraries copied into `target/<silo>/lib/<library-name>/` and imported data copied into `target/<silo>/data/<bundle-name>/`
+- the project root contains the shared `lib/` registry of named libraries such as `bootstrap/` or `site-data/`
+- `target/` is the generated static site output, with imported libraries copied into `target/<silo>/lib/<library-name>/`
 
 Each Markdown file may include front matter like:
 
@@ -40,11 +40,16 @@ Each Markdown file may include front matter like:
 title: Welcome
 libraries:
   - bootstrap
-data:
   - site-data
-apps:
-  - todo
+scripts:
+  - assets/app.js
+  - lib/bootstrap/js/bootstrap.js
+stylesheets:
+  - assets/app.css
+  - lib/bootstrap/css/bootstrap.css
+mounts:
+  - app
 ---
 ```
 
-This produces HTML with Bootstrap asset links and `data-app` mount points that JavaScript can target. When the page imports `bootstrap` or `site-data`, the corresponding folder is copied into the current silo's output before the page is generated, so each silo carries its own self-contained bundle of CSS, JS, and data.
+The `libraries` list only copies the named folders into the current silo's output. The `scripts` and `stylesheets` lists separately produce `<script>` and `<link>` tags, respectively. Each `mounts` item becomes a `<div id="..."></div>` that included JavaScript can target.
