@@ -23,15 +23,15 @@ The build output defaults to `<project-root>/target`.
 
 The site is treated as a collection of top-level silos. Each silo is a self-contained sub-site rooted at its own top-level folder under `src/`, such as `src/my-app/`, `src/docs/`, or `src/marketing/`. The project root contains the shared `lib/` package registry, whose named folders may be copied into any silo during the build. Silo-local resources remain with the silo under `src/<silo>/`. Generated output lands under `target/<silo>/...` with the requested libraries copied into the silo's `lib/` directory.
 
-Each generated HTML page includes a base tag that resolves to the silo root. A page at the silo root uses `<base href="./">`, while nested pages use the necessary `../` depth. That allows `lib/bootstrap/css/bootstrap.css` and other resource paths to resolve consistently from any page without repeating relative path logic in front matter.
+Each generated HTML page includes a base tag that resolves to its resource scope. A page at an ordinary silo root uses `<base href="./">`, while nested pages use the necessary `../` depth. Root-level pages use `<base href="springboard/">`. That allows `lib/bootstrap/css/bootstrap.css` and other resource paths to resolve consistently without repeating relative path logic in front matter.
 
-Markdown files directly under `src/` belong to a special `springboard` silo. They resolve `libraries` against the shared root `lib/` registry, use local resources from `src/springboard/`, and compile into `target/springboard/...`.
+Markdown files directly under `src/` stay at the site root and compile directly into `target/`. Their local resources come from `src/springboard/` and their `libraries` resolve against the shared root `lib/` registry. Those resources copy under `target/springboard/`, and the generated root HTML uses `<base href="springboard/">` so relative resource paths resolve there.
 
 ## Project layout
 
 - `src/my-app/` or another top-level folder under `src/` is a silo root; each silo is a standalone sub-site
 - the project root contains the shared `lib/` registry of named libraries such as `bootstrap/` or `site-data/`
-- `target/` is the generated static site output, with imported libraries copied into `target/<silo>/lib/<library-name>/`
+- `target/` is the generated static site output, with root-page resources under `target/springboard/` and ordinary silo resources under `target/<silo>/`
 
 Each Markdown file may include front matter like:
 

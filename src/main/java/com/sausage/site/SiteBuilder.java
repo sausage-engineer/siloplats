@@ -41,7 +41,7 @@ public final class SiteBuilder {
         for (Path markdownFile : markdownFiles) {
             SiloContext silo = resolveSiloContext(normalizedProjectRoot, markdownFile);
             if (copiedSilos.add(silo.name())) {
-                copySiloResources(silo.resourceRoot(), silo.outputRoot());
+                copySiloResources(silo.resourceRoot(), silo.resourceOutputRoot());
             }
             Page page = parsePage(markdownFile);
             String relativeInput = silo.siloRoot().relativize(markdownFile).toString();
@@ -53,7 +53,7 @@ public final class SiteBuilder {
             StringBuilder jsTags = new StringBuilder();
 
             for (String libraryName : page.libraries()) {
-                copyLibraryAssets(normalizedProjectRoot, silo.outputRoot(), libraryName);
+                copyLibraryAssets(normalizedProjectRoot, silo.resourceOutputRoot(), libraryName);
             }
 
             for (String stylesheet : page.stylesheets()) {
@@ -75,7 +75,7 @@ public final class SiteBuilder {
 
             String title = page.metadata().getOrDefault("title", markdownFile.getFileName().toString().replaceFirst("\\.md$", ""));
             String metadataHead = buildHeadMetadata(page.metadata());
-            String basePath = outputFile.getParent().relativize(silo.outputRoot()).toString().replace('\\', '/');
+            String basePath = outputFile.getParent().relativize(silo.resourceOutputRoot()).toString().replace('\\', '/');
             String baseHref = basePath.isEmpty() ? "./" : basePath + "/";
 
             String html = "<!DOCTYPE html>\n"
@@ -343,6 +343,9 @@ public final class SiteBuilder {
             siloName = "springboard";
             siloRoot = srcRoot;
             resourceRoot = srcRoot.resolve("springboard");
+            return new SiloContext(siloName, siloRoot, resourceRoot,
+                    projectRoot.resolve("target").normalize(),
+                    projectRoot.resolve("target").resolve("springboard").normalize());
         } else {
             siloName = relative.getName(0).toString();
             siloRoot = srcRoot.resolve(siloName).normalize();
@@ -350,13 +353,14 @@ public final class SiteBuilder {
         }
 
         Path outputRoot = projectRoot.resolve("target").resolve(siloName).normalize();
-        return new SiloContext(siloName, siloRoot, resourceRoot, outputRoot);
+        return new SiloContext(siloName, siloRoot, resourceRoot, outputRoot, outputRoot);
     }
 
     public record Page(String body, Map<String, String> metadata, List<String> libraries, List<String> scripts,
             List<String> stylesheets, List<String> mounts) {
     }
 
-    private record SiloContext(String name, Path siloRoot, Path resourceRoot, Path outputRoot) {
+    private record SiloContext(String name, Path siloRoot, Path resourceRoot, Path outputRoot,
+            Path resourceOutputRoot) {
     }
 }
