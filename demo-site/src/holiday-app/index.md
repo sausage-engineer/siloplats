@@ -16,3 +16,5 @@ mounts:
 # US Holiday App
 
 This page lives in the root-level `holiday-app` silo.
+
+[About US Holidays](about.html)

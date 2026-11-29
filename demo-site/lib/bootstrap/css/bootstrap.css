@@ -1,2 +1,4 @@
-body { font-family: sans-serif; margin: 2rem; }
+body { font-family: sans-serif; margin: 2rem; background-color: black; }
 .container { max-width: 960px; margin: 0 auto; }
+a { color: #66b3ff; }
+a:hover, a:focus { color: #99ccff; }
