@@ -34,4 +34,19 @@ class SiteBuilderTest {
         assertTrue(html.contains("<script type=\"module\" src=\"assets/main.js\"></script>"));
         assertFalse(html.contains("<meta name=\"modules\""));
     }
+
+    @Test
+    void usesSiloDirectoryAsBaseHrefForEveryPageDepth() throws Exception {
+        Path siloRoot = projectRoot.resolve("src/holiday-app");
+        Files.createDirectories(siloRoot.resolve("subfolder"));
+        Files.writeString(siloRoot.resolve("index.md"), "# Home");
+        Files.writeString(siloRoot.resolve("subfolder/nested.md"), "# Nested");
+
+        SiteBuilder.build(projectRoot);
+
+        String rootPage = Files.readString(projectRoot.resolve("target/holiday-app/index.html"));
+        String nestedPage = Files.readString(projectRoot.resolve("target/holiday-app/subfolder/nested.html"));
+        assertTrue(rootPage.contains("<base href=\"holiday-app/\">"));
+        assertTrue(nestedPage.contains("<base href=\"holiday-app/\">"));
+    }
 }
