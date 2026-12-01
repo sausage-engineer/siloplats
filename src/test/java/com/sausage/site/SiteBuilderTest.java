@@ -46,7 +46,7 @@ class SiteBuilderTest {
 
         String rootPage = Files.readString(projectRoot.resolve("target/holiday-app/index.html"));
         String nestedPage = Files.readString(projectRoot.resolve("target/holiday-app/subfolder/nested.html"));
-        assertTrue(rootPage.contains("<base href=\"holiday-app/\">"));
-        assertTrue(nestedPage.contains("<base href=\"holiday-app/\">"));
+        assertTrue(rootPage.contains("<base href=\"/holiday-app/\">"));
+        assertTrue(nestedPage.contains("<base href=\"/holiday-app/\">"));
     }
 }

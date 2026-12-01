@@ -80,7 +80,7 @@ public final class SiteBuilder {
 
             String title = page.metadata().getOrDefault("title", markdownFile.getFileName().toString().replaceFirst("\\.md$", ""));
             String metadataHead = buildHeadMetadata(page.metadata());
-            String baseHref = silo.name() + "/";
+            String baseHref = "/" + silo.name() + "/";
 
             String html = "<!DOCTYPE html>\n"
                     + "<html lang=\"en\">\n"
