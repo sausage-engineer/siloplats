@@ -8,9 +8,9 @@ The product generates a complete static site that can be deployed to any static 
 
 The primary site structure is a collection of top-level siloed sub-sites. Each silo is a self-contained sub-site rooted at a top-level folder under `src/`, such as `src/my-app/`, `src/docs/`, or `src/showcase/`. A page may use resources owned by its silo as well as any shared resources it needs from libraries in the root-level `lib/` registry. The root-level `lib/` directory is reserved for resources shared across silos; silo-local resources are expected to remain within their silo's folder and are copied as part of that silo's output. The generated site copies selected shared libraries into `target/<silo>/lib/<library-name>/`. The special root-page group uses `target/springboard/` as its resource directory, even though its generated HTML remains at the root of `target/`. This design supports collections of PWAs or static sub-sites that are isolated, independently deployable, and able to reuse shared resources.
 
-Markdown files directly under `src/` belong to the site's root output, not to an output subdirectory. Their local resources come from the special `src/springboard/` folder, and their `libraries` references resolve against the root-level `lib/` registry. Root-level pages are generated directly under `target/`, while springboard resources and selected libraries are copied under `target/springboard/`. Each root-level page uses a base URL of `springboard/`, so its `scripts`, `stylesheets`, and other relative resource references resolve there. This keeps the root homepage at the site root while it behaves as though its resource scope is `/springboard`.
+Markdown files directly under `src/` belong to the site's root output, not to an output subdirectory. Their local resources come from the special `src/springboard/` folder, and their `libraries` references resolve against the root-level `lib/` registry. Root-level pages are generated directly under `target/`, while springboard resources and selected libraries are copied under `target/springboard/`. Each root-level page uses a base URL of `springboard/`, so its `scripts`, `modules`, `stylesheets`, and other relative resource references resolve there. This keeps the root homepage at the site root while it behaves as though its resource scope is `/springboard`.
 
-Each page is a single Markdown file. The project root contains a package repository: `lib/` stores top-level library folders such as `bootstrap/`, `fontawesome/`, `site-data/`, or any other asset bundle. A page's `libraries` front matter identifies which named library folders should be copied into the page's silo output. This selection only copies the folders; it does not add HTML tags. The page must separately list script paths in `scripts` and stylesheet paths in `stylesheets` to generate `<script>` and `<link>` tags. There are no HTML templates or variable substitution features in the initial product. Each generated page is simply the rendered Markdown body placed into an HTML document that includes only the explicitly configured resource tags.
+Each page is a single Markdown file. The project root contains a package repository: `lib/` stores top-level library folders such as `bootstrap/`, `fontawesome/`, `site-data/`, or any other asset bundle. A page's `libraries` front matter identifies which named library folders should be copied into the page's silo output. This selection only copies the folders; it does not add HTML tags. The page must separately list classic script paths in `scripts`, module script paths in `modules`, and stylesheet paths in `stylesheets` to generate `<script>`, `<script type="module">`, and `<link>` tags, respectively. There are no HTML templates or variable substitution features in the initial product. Each generated page is simply the rendered Markdown body placed into an HTML document that includes only the explicitly configured resource tags.
 
 ## 2. Problem Statement
 
@@ -76,6 +76,7 @@ Each page must be authored as a single Markdown file. Each content item may incl
 - title
 - libraries: a list of named library folders to copy from the root `lib/` directory into the silo output
 - scripts: a list of script paths to include as `<script>` tags
+- modules: a list of module script paths to include as `<script type="module">` tags
 - stylesheets: a list of stylesheet paths to include as `<link>` tags
 - mounts: a list of IDs for mount-point divs in the generated HTML
 
@@ -88,6 +89,8 @@ libraries:
   - site-data
 scripts:
   - lib/bootstrap/js/bootstrap.js
+modules:
+  - js/app.js
 stylesheets:
   - lib/bootstrap/css/bootstrap.css
 mounts:
@@ -103,19 +106,20 @@ The app must generate a standalone HTML document for each Markdown page. Generat
 - rendered body content from the Markdown file
 - stylesheet `<link>` tags for each path explicitly listed in `stylesheets`
 - script `<script>` tags for each path explicitly listed in `scripts`
+- module script `<script type="module">` tags for each path explicitly listed in `modules`
 - a copy of each selected library under the current output scope's `lib/<library-name>/` directory (`target/<silo>/lib/<library-name>/` for a silo or `target/springboard/lib/<library-name>/` for the root-level springboard group), including any structured payloads supplied by that library
 - mount-point divs for each ID listed in the `mounts` front matter
 - optional metadata in the document head when provided by front matter
 - a generated filename and URL based on the page's source path
 
-Each item in the `mounts` front matter must be converted into a placeholder div in the HTML output, with the item used as the div's `id`. For example, `mounts: [app, root]` emits `<div id="app"></div>` and `<div id="root"></div>`. These elements provide generic mount points that included scripts, including React or Preact applications, can target. The placeholders should be inserted into the page body alongside the rendered Markdown content.
+Each item in the `mounts` front matter must be converted into a placeholder div in the HTML output, with the item used as the div's `id`. For example, `mounts: [app, root]` emits `<div id="app"></div>` and `<div id="root"></div>`. These elements provide generic mount points that included scripts and modules, including React or Preact applications, can target. The placeholders should be inserted into the page body alongside the rendered Markdown content.
 
-The resulting HTML document must be composed from the Markdown-rendered body plus the explicitly configured script and stylesheet references, without requiring HTML templates. Selecting a library only ensures its files are available in the silo output; it never implies that any particular script or stylesheet should be included. Every generated page must include a base tag that resolves to its resource scope, so local resource paths remain stable regardless of page depth. For ordinary silos, the base is `./` at the silo root and uses the required `../` path below it. For a page generated at the site root, the base is `springboard/`. For example, `stylesheets: [lib/bootstrap/css/bootstrap.css]` references the copied Bootstrap CSS without adding path logic to each front matter entry.
+The resulting HTML document must be composed from the Markdown-rendered body plus the explicitly configured script, module script, and stylesheet references, without requiring HTML templates. Selecting a library only ensures its files are available in the silo output; it never implies that any particular script, module, or stylesheet should be included. Every generated page must include a base tag that resolves to its resource scope, so local resource paths remain stable regardless of page depth. For ordinary silos, the base is `./` at the silo root and uses the required `../` path below it. For a page generated at the site root, the base is `springboard/`. For example, `stylesheets: [lib/bootstrap/css/bootstrap.css]` references the copied Bootstrap CSS without adding path logic to each front matter entry.
 
 ### 6.4 Library Registry
 The project must support a root-level `lib` directory that contains library folders. Each library is a self-contained folder, such as `lib/bootstrap/`, `lib/fontawesome/`, or `lib/site-data/`. The folder may contain nested CSS, JavaScript, fonts, images, JSON, CSV, YAML, or other assets in any structure it needs.
 
-Bootstrap should be provided as a default library bundle in the initial product, and page front matter may reference it by name in the same way as any other library. When a page lists a named library in `libraries`, the build process must copy the entire corresponding library folder into `target/<silo>/lib/<library-name>/` for a silo or `target/springboard/lib/<library-name>/` for a root-level springboard page, preserving its internal structure. No `<script>` or `<link>` tags are generated from a `libraries` entry alone. The page's `scripts` and `stylesheets` arrays independently control which JavaScript and CSS paths appear in the generated document.
+Bootstrap should be provided as a default library bundle in the initial product, and page front matter may reference it by name in the same way as any other library. When a page lists a named library in `libraries`, the build process must copy the entire corresponding library folder into `target/<silo>/lib/<library-name>/` for a silo or `target/springboard/lib/<library-name>/` for a root-level springboard page, preserving its internal structure. No `<script>` or `<link>` tags are generated from a `libraries` entry alone. The page's `scripts` and `modules` arrays independently control which classic and module JavaScript paths appear in the generated document, while `stylesheets` controls the CSS paths.
 
 ### 6.5 Asset Handling
 The app must support copying static assets into the generated site, including:
@@ -201,6 +205,7 @@ The project uses a fixed directory layout: `src/` stores silo content, `lib/` is
 - draft: boolean
 - libraries: array of strings
 - scripts: array of resource paths
+- modules: array of resource paths
 - stylesheets: array of resource paths
 - mounts: array of strings
 
@@ -219,6 +224,7 @@ The project uses a fixed directory layout: `src/` stores silo content, `lib/` is
 - htmlBody: string
 - cssLinks: array of href values
 - jsSources: array of src values
+- moduleSources: array of src values
 - libraryPaths: array of library paths
 - mountIds: array of element IDs
 - outputPath: string
@@ -252,8 +258,8 @@ The MVP will be considered successful if:
 - a single Markdown file renders into a standalone HTML page
 - a page can declare one or more named libraries from the `lib` directory
 - the build command copies selected library folders into each silo's `target/<silo>/lib/<library-name>/`, using `target/springboard/lib/<library-name>/` for root-level pages
-- the build command does not emit `<link>` or `<script>` tags solely because a library is listed
-- the build command emits `<link>` and `<script>` tags only for paths declared in `stylesheets` and `scripts`
+- the build command does not emit `<link>`, classic `<script>`, or `<script type="module">` tags solely because a library is listed
+- the build command emits `<link>`, classic `<script>`, and `<script type="module">` tags only for paths declared in `stylesheets`, `scripts`, and `modules`, respectively
 - the copied library assets and explicitly referenced silo-local resources are served alongside the output
 - the build output is written to `<project-root>/target` by default
 - a preview command serves the site locally
