@@ -66,6 +66,11 @@ public final class SiteBuilder {
                         .append(escapeHtml(script.replace('\\', '/')))
                         .append("\"></script>\n");
             }
+            for (String module : page.modules()) {
+                jsTags.append("<script type=\"module\" src=\"")
+                        .append(escapeHtml(module.replace('\\', '/')))
+                        .append("\"></script>\n");
+            }
 
             String renderedBody = renderMarkdown(page.body());
             StringBuilder mounts = new StringBuilder();
@@ -143,6 +148,7 @@ public final class SiteBuilder {
             if (key.equals("title")
                     || key.equals("libraries")
                     || key.equals("scripts")
+                    || key.equals("modules")
                     || key.equals("stylesheets")
                     || key.equals("mounts")
                     || key.equals("draft")) {
@@ -239,6 +245,7 @@ public final class SiteBuilder {
             }
             List<String> libs = new ArrayList<>();
             List<String> scripts = new ArrayList<>();
+            List<String> modules = new ArrayList<>();
             List<String> stylesheets = new ArrayList<>();
             List<String> mounts = new ArrayList<>();
             List<String> current = null;
@@ -263,6 +270,8 @@ public final class SiteBuilder {
                             current = libs;
                         } else if ("scripts".equals(currentKey)) {
                             current = scripts;
+                        } else if ("modules".equals(currentKey)) {
+                            current = modules;
                         } else if ("stylesheets".equals(currentKey)) {
                             current = stylesheets;
                         } else if ("mounts".equals(currentKey)) {
@@ -277,15 +286,17 @@ public final class SiteBuilder {
             }
             metadata.put("libraries", String.join(",", libs));
             metadata.put("scripts", String.join(",", scripts));
+            metadata.put("modules", String.join(",", modules));
             metadata.put("stylesheets", String.join(",", stylesheets));
             metadata.put("mounts", String.join(",", mounts));
         }
 
         List<String> libraries = commaSeparatedValues(metadata, "libraries");
         List<String> scripts = commaSeparatedValues(metadata, "scripts");
+        List<String> modules = commaSeparatedValues(metadata, "modules");
         List<String> stylesheets = commaSeparatedValues(metadata, "stylesheets");
         List<String> mounts = commaSeparatedValues(metadata, "mounts");
-        return new Page(body, metadata, libraries, scripts, stylesheets, mounts);
+        return new Page(body, metadata, libraries, scripts, modules, stylesheets, mounts);
     }
 
     private static List<String> commaSeparatedValues(Map<String, String> metadata, String key) {
@@ -357,7 +368,7 @@ public final class SiteBuilder {
     }
 
     public record Page(String body, Map<String, String> metadata, List<String> libraries, List<String> scripts,
-            List<String> stylesheets, List<String> mounts) {
+            List<String> modules, List<String> stylesheets, List<String> mounts) {
     }
 
     private record SiloContext(String name, Path siloRoot, Path resourceRoot, Path outputRoot,

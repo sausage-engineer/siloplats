@@ -44,6 +44,8 @@ libraries:
 scripts:
   - assets/app.js
   - lib/bootstrap/js/bootstrap.js
+modules:
+  - assets/main.js
 stylesheets:
   - assets/app.css
   - lib/bootstrap/css/bootstrap.css
@@ -52,4 +54,4 @@ mounts:
 ---
 ```
 
-The `libraries` list only copies the named folders into the current silo's output. The `scripts` and `stylesheets` lists separately produce `<script>` and `<link>` tags, respectively. Each `mounts` item becomes a `<div id="..."></div>` that included JavaScript can target.
+The `libraries` list only copies the named folders into the current silo's output. The `scripts` and `modules` lists separately produce classic `<script>` and `<script type="module">` tags, respectively, while `stylesheets` produces `<link>` tags. Each `mounts` item becomes a `<div id="..."></div>` that included JavaScript can target.
