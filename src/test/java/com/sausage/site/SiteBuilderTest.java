@@ -52,7 +52,7 @@ class SiteBuilderTest {
         SiteBuilder.build(projectRoot);
 
         String html = Files.readString(projectRoot.resolve("target/index.html"));
-        assertTrue(html.contains("<link rel=\"manifest\" href=\"/manifest.webmanifest\">"));
+        assertTrue(html.contains("<link rel=\"manifest\" href=\"manifest.webmanifest\">"));
         assertFalse(html.contains("<meta name=\"manifests\""));
     }
 

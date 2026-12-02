@@ -63,7 +63,7 @@ public final class SiteBuilder {
                         .append("\">\n");
             }
             for (String manifest : page.manifests()) {
-                String manifestHref = "/" + manifest.replace('\\', '/').replaceFirst("^/+", "");
+                String manifestHref = manifest.replace('\\', '/');
                 manifestLinks.append("<link rel=\"manifest\" href=\"")
                         .append(escapeHtml(manifestHref))
                         .append("\">\n");
