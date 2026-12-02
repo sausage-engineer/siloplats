@@ -50,6 +50,7 @@ public final class SiteBuilder {
             Files.createDirectories(outputFile.getParent());
 
             StringBuilder cssLinks = new StringBuilder();
+            StringBuilder manifestLinks = new StringBuilder();
             StringBuilder jsTags = new StringBuilder();
 
             for (String libraryName : page.libraries()) {
@@ -59,6 +60,12 @@ public final class SiteBuilder {
             for (String stylesheet : page.stylesheets()) {
                 cssLinks.append("<link rel=\"stylesheet\" href=\"")
                         .append(escapeHtml(stylesheet.replace('\\', '/')))
+                        .append("\">\n");
+            }
+            for (String manifest : page.manifests()) {
+                String manifestHref = "/" + manifest.replace('\\', '/').replaceFirst("^/+", "");
+                manifestLinks.append("<link rel=\"manifest\" href=\"")
+                        .append(escapeHtml(manifestHref))
                         .append("\">\n");
             }
             for (String script : page.scripts()) {
@@ -91,6 +98,7 @@ public final class SiteBuilder {
                     + "  <title>" + escapeHtml(title) + "</title>\n"
                     + metadataHead
                     + cssLinks
+                    + manifestLinks
                     + "</head>\n"
                     + "<body>\n"
                     + "  <main class=\"container\">\n"
@@ -149,6 +157,7 @@ public final class SiteBuilder {
                     || key.equals("scripts")
                     || key.equals("modules")
                     || key.equals("stylesheets")
+                    || key.equals("manifests")
                     || key.equals("mounts")
                     || key.equals("draft")) {
                 continue;
@@ -246,6 +255,7 @@ public final class SiteBuilder {
             List<String> scripts = new ArrayList<>();
             List<String> modules = new ArrayList<>();
             List<String> stylesheets = new ArrayList<>();
+            List<String> manifests = new ArrayList<>();
             List<String> mounts = new ArrayList<>();
             List<String> current = null;
             String currentKey = null;
@@ -273,6 +283,8 @@ public final class SiteBuilder {
                             current = modules;
                         } else if ("stylesheets".equals(currentKey)) {
                             current = stylesheets;
+                        } else if ("manifests".equals(currentKey)) {
+                            current = manifests;
                         } else if ("mounts".equals(currentKey)) {
                             current = mounts;
                         } else {
@@ -287,6 +299,7 @@ public final class SiteBuilder {
             metadata.put("scripts", String.join(",", scripts));
             metadata.put("modules", String.join(",", modules));
             metadata.put("stylesheets", String.join(",", stylesheets));
+            metadata.put("manifests", String.join(",", manifests));
             metadata.put("mounts", String.join(",", mounts));
         }
 
@@ -294,8 +307,9 @@ public final class SiteBuilder {
         List<String> scripts = commaSeparatedValues(metadata, "scripts");
         List<String> modules = commaSeparatedValues(metadata, "modules");
         List<String> stylesheets = commaSeparatedValues(metadata, "stylesheets");
+        List<String> manifests = commaSeparatedValues(metadata, "manifests");
         List<String> mounts = commaSeparatedValues(metadata, "mounts");
-        return new Page(body, metadata, libraries, scripts, modules, stylesheets, mounts);
+        return new Page(body, metadata, libraries, scripts, modules, stylesheets, manifests, mounts);
     }
 
     private static List<String> commaSeparatedValues(Map<String, String> metadata, String key) {
@@ -329,6 +343,7 @@ public final class SiteBuilder {
         if (name.endsWith(".css")) return "text/css; charset=utf-8";
         if (name.endsWith(".js") || name.endsWith(".mjs")) return "application/javascript; charset=utf-8";
         if (name.endsWith(".json")) return "application/json; charset=utf-8";
+        if (name.endsWith(".webmanifest")) return "application/manifest+json; charset=utf-8";
         if (name.endsWith(".csv")) return "text/csv; charset=utf-8";
         if (name.endsWith(".yaml") || name.endsWith(".yml")) return "application/yaml; charset=utf-8";
         if (name.endsWith(".png")) return "image/png";
@@ -367,7 +382,7 @@ public final class SiteBuilder {
     }
 
     public record Page(String body, Map<String, String> metadata, List<String> libraries, List<String> scripts,
-            List<String> modules, List<String> stylesheets, List<String> mounts) {
+            List<String> modules, List<String> stylesheets, List<String> manifests, List<String> mounts) {
     }
 
     private record SiloContext(String name, Path siloRoot, Path resourceRoot, Path outputRoot,

@@ -78,6 +78,7 @@ Each page must be authored as a single Markdown file. Each content item may incl
 - scripts: a list of script paths to include as `<script>` tags
 - modules: a list of module script paths to include as `<script type="module">` tags
 - stylesheets: a list of stylesheet paths to include as `<link>` tags
+- manifests: a list of web app manifest paths to include as `<link rel="manifest">` tags
 - mounts: a list of IDs for mount-point divs in the generated HTML
 
 Example front matter:
@@ -93,6 +94,8 @@ modules:
   - js/app.js
 stylesheets:
   - lib/bootstrap/css/bootstrap.css
+manifests:
+  - manifest.webmanifest
 mounts:
   - app
   - root
@@ -105,6 +108,7 @@ The markdown file is the complete source for one page. There are no page templat
 The app must generate a standalone HTML document for each Markdown page. Generated items should include:
 - rendered body content from the Markdown file
 - stylesheet `<link>` tags for each path explicitly listed in `stylesheets`
+- manifest `<link rel="manifest">` tags for each path explicitly listed in `manifests`
 - script `<script>` tags for each path explicitly listed in `scripts`
 - module script `<script type="module">` tags for each path explicitly listed in `modules`
 - a copy of each selected library under the current output scope's `lib/<library-name>/` directory (`target/<silo>/lib/<library-name>/` for a silo or `target/springboard/lib/<library-name>/` for the root-level springboard group), including any structured payloads supplied by that library
@@ -114,7 +118,7 @@ The app must generate a standalone HTML document for each Markdown page. Generat
 
 Each item in the `mounts` front matter must be converted into a placeholder div in the HTML output, with the item used as the div's `id`. For example, `mounts: [app, root]` emits `<div id="app"></div>` and `<div id="root"></div>`. These elements provide generic mount points that included scripts and modules, including React or Preact applications, can target. The placeholders should be inserted into the page body alongside the rendered Markdown content.
 
-The resulting HTML document must be composed from the Markdown-rendered body plus the explicitly configured script, module script, and stylesheet references, without requiring HTML templates. Selecting a library only ensures its files are available in the silo output; it never implies that any particular script, module, or stylesheet should be included. Every generated page must include a base tag that resolves to its resource scope, so local resource paths remain stable regardless of page depth. For ordinary silos, the base href is a site-root-relative slash, the silo's top-level directory name, and a trailing slash. For example, pages in the `holiday-app` silo use `<base href="/holiday-app/">`. For a page generated at the site root, the base is `/springboard/`. For example, `stylesheets: [lib/bootstrap/css/bootstrap.css]` references the copied Bootstrap CSS without adding path logic to each front matter entry.
+The resulting HTML document must be composed from the Markdown-rendered body plus the explicitly configured script, module script, stylesheet, and manifest references, without requiring HTML templates. Selecting a library only ensures its files are available in the silo output; it never implies that any particular script, module, stylesheet, or manifest should be included. Every generated page must include a base tag that resolves to its resource scope, so local resource paths remain stable regardless of page depth. For ordinary silos, the base href is a site-root-relative slash, the silo's top-level directory name, and a trailing slash. For example, pages in the `holiday-app` silo use `<base href="/holiday-app/">`. For a page generated at the site root, the base is `/springboard/`. For example, `stylesheets: [lib/bootstrap/css/bootstrap.css]` references the copied Bootstrap CSS without adding path logic to each front matter entry, while `manifests: [manifest.webmanifest]` emits `<link rel="manifest" href="/manifest.webmanifest">`.
 
 ### 6.4 Library Registry
 The project must support a root-level `lib` directory that contains library folders. Each library is a self-contained folder, such as `lib/bootstrap/`, `lib/fontawesome/`, or `lib/site-data/`. The folder may contain nested CSS, JavaScript, fonts, images, JSON, CSV, YAML, or other assets in any structure it needs.
@@ -207,6 +211,7 @@ The project uses a fixed directory layout: `src/` stores silo content, `lib/` is
 - scripts: array of resource paths
 - modules: array of resource paths
 - stylesheets: array of resource paths
+- manifests: array of resource paths
 - mounts: array of strings
 
 ### 9.3 LibraryBundle
@@ -225,6 +230,7 @@ The project uses a fixed directory layout: `src/` stores silo content, `lib/` is
 - cssLinks: array of href values
 - jsSources: array of src values
 - moduleSources: array of src values
+- manifestPaths: array of href values
 - libraryPaths: array of library paths
 - mountIds: array of element IDs
 - outputPath: string
@@ -260,6 +266,7 @@ The MVP will be considered successful if:
 - the build command copies selected library folders into each silo's `target/<silo>/lib/<library-name>/`, using `target/springboard/lib/<library-name>/` for root-level pages
 - the build command does not emit `<link>`, classic `<script>`, or `<script type="module">` tags solely because a library is listed
 - the build command emits `<link>`, classic `<script>`, and `<script type="module">` tags only for paths declared in `stylesheets`, `scripts`, and `modules`, respectively
+- the build command emits `<link rel="manifest" href="...">` tags for paths declared in `manifests`
 - the copied library assets and explicitly referenced silo-local resources are served alongside the output
 - the build output is written to `<project-root>/target` by default
 - a preview command serves the site locally

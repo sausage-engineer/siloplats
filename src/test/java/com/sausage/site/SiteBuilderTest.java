@@ -37,6 +37,26 @@ class SiteBuilderTest {
     }
 
     @Test
+    void rendersManifestsAsManifestLinkTags() throws Exception {
+        Path sourceRoot = projectRoot.resolve("src");
+        Files.createDirectories(sourceRoot);
+        Files.writeString(sourceRoot.resolve("index.md"), """
+                ---
+                title: Manifest
+                manifests:
+                  - manifest.webmanifest
+                ---
+                # Manifest
+                """);
+
+        SiteBuilder.build(projectRoot);
+
+        String html = Files.readString(projectRoot.resolve("target/index.html"));
+        assertTrue(html.contains("<link rel=\"manifest\" href=\"/manifest.webmanifest\">"));
+        assertFalse(html.contains("<meta name=\"manifests\""));
+    }
+
+    @Test
     void usesSiloDirectoryAsBaseHrefForEveryPageDepth() throws Exception {
         Path siloRoot = projectRoot.resolve("src/holiday-app");
         Files.createDirectories(siloRoot.resolve("subfolder"));
@@ -56,5 +76,12 @@ class SiteBuilderTest {
         assertEquals(
                 "application/javascript; charset=utf-8",
                 SiteBuilder.guessContentType(Path.of("assets/main.mjs")));
+    }
+
+    @Test
+    void servesWebManifestsWithAManifestMimeType() {
+        assertEquals(
+                "application/manifest+json; charset=utf-8",
+                SiteBuilder.guessContentType(Path.of("manifest.webmanifest")));
     }
 }
