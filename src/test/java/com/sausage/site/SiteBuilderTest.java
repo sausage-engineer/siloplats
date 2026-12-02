@@ -1,5 +1,6 @@
 package com.sausage.site;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -48,5 +49,12 @@ class SiteBuilderTest {
         String nestedPage = Files.readString(projectRoot.resolve("target/holiday-app/subfolder/nested.html"));
         assertTrue(rootPage.contains("<base href=\"/holiday-app/\">"));
         assertTrue(nestedPage.contains("<base href=\"/holiday-app/\">"));
+    }
+
+    @Test
+    void servesModuleJavaScriptWithAJavaScriptMimeType() {
+        assertEquals(
+                "application/javascript; charset=utf-8",
+                SiteBuilder.guessContentType(Path.of("assets/main.mjs")));
     }
 }

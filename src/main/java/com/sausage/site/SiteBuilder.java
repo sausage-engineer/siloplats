@@ -323,11 +323,11 @@ public final class SiteBuilder {
                 .replace("'", "&#39;");
     }
 
-    private static String guessContentType(Path file) {
+    static String guessContentType(Path file) {
         String name = file.getFileName().toString().toLowerCase();
         if (name.endsWith(".html")) return "text/html; charset=utf-8";
         if (name.endsWith(".css")) return "text/css; charset=utf-8";
-        if (name.endsWith(".js")) return "application/javascript; charset=utf-8";
+        if (name.endsWith(".js") || name.endsWith(".mjs")) return "application/javascript; charset=utf-8";
         if (name.endsWith(".json")) return "application/json; charset=utf-8";
         if (name.endsWith(".csv")) return "text/csv; charset=utf-8";
         if (name.endsWith(".yaml") || name.endsWith(".yml")) return "application/yaml; charset=utf-8";
